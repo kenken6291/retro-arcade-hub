@@ -14,8 +14,8 @@
   <meta property="og:image" content="assets/hero_arcade.png">
 
   <title>RETRO ARCADE HUB - Classic Web Games</title>
-  <link rel="stylesheet" href="style.css?v=6">
-  <script src="config.js?v=7"></script>
+  <link rel="stylesheet" href="style.css?v=7">
+  <script src="config.js?v=8"></script>
   <script src="app.js?v=7" defer></script>
 </head>
 <body class="crt-active">
@@ -117,13 +117,13 @@
   </div>
 </div>
 
-<!-- ①-b 初回ログイン時 パスワード変更（強制） オーバーレイ -->
+<!-- ①-b パスワード変更オーバーレイ（初回ログイン時の強制変更／ログイン後の任意変更 共通） -->
 <div id="pwchange-overlay" class="hidden">
   <div class="login-cabinet">
     <div class="logo">🔒 PASSWORD CHANGE</div>
-    <div class="logo-sub">初回ログインのため、新しいパスワードを設定してください</div>
+    <div class="logo-sub" id="pwc-sub">初回ログインのため、新しいパスワードを設定してください</div>
 
-    <label class="field-label">現在の仮パスワード</label>
+    <label class="field-label" id="pwc-current-label">現在の仮パスワード</label>
     <div class="pw-field">
       <input id="pwc-current" class="field-input" type="password" maxlength="100"
              placeholder="仮パスワード" autocomplete="current-password" spellcheck="false">
@@ -144,6 +144,9 @@
     <button id="pwc-btn" class="submit-btn">▶ パスワードを変更してログイン</button>
     <div id="pwc-msg" class="msg"></div>
     <div id="pwc-sp"  class="spinner"></div>
+    <div class="link-row" id="pwc-cancel-row" style="display:none;text-align:center;margin-top:.8rem">
+      <button type="button" id="pwc-cancel" class="link-btn">◀ 変更せずに戻る</button>
+    </div>
   </div>
 </div>
 
@@ -164,6 +167,7 @@
     <span class="hc" id="hud-cr">00</span>
   </div>
   <div class="hb">
+    <button class="pwchg-btn" id="pwchg-btn" style="display:none" title="パスワードを変更">🔑 PW変更</button>
     <button class="logout-btn" id="logout-btn">🚪 LOGOUT</button>
   </div>
 </div>
@@ -1814,44 +1818,98 @@ async function doForgot() {
 forgotBtn.addEventListener('click', doForgot);
 forgotEmail.addEventListener('keydown', e => e.key==='Enter' && doForgot());
 
-// ── 初回ログイン時 強制パスワード変更 ─────────────────────────────
+// ── パスワード変更（初回ログイン時の強制変更／ログイン後の任意変更） ──
+// mode: 'forced'  … 初回ログイン（仮パスワード）時。変更完了でログイン処理へ進む
+//       'voluntary'… ログイン後にHUDの「🔑 PW変更」から開く。完了したら画面を閉じるだけ
 let pendingLoginResult = null;
+let pwcMode = 'forced';
 const pwcBtn = document.getElementById('pwc-btn');
+const pwcOverlay = document.getElementById('pwchange-overlay');
+
+function resetPwcInputs() {
+  ['pwc-current','pwc-new','pwc-confirm'].forEach(id => {
+    const el = document.getElementById(id);
+    el.value = ''; el.type = 'password';
+  });
+  pwcOverlay.querySelectorAll('.pw-toggle').forEach(b => { b.classList.remove('showing'); b.textContent = '👁'; });
+  setMsg('pwc', '', '');
+}
+
+function applyPwcMode(mode) {
+  pwcMode = mode;
+  const forced = mode === 'forced';
+  document.getElementById('pwc-sub').textContent = forced
+    ? '初回ログインのため、新しいパスワードを設定してください'
+    : '現在のパスワードと新しいパスワードを入力してください';
+  document.getElementById('pwc-current-label').textContent = forced ? '現在の仮パスワード' : '現在のパスワード';
+  document.getElementById('pwc-current').placeholder = forced ? '仮パスワード' : '現在のパスワード';
+  pwcBtn.textContent = forced ? '▶ パスワードを変更してログイン' : '▶ パスワードを変更する';
+  document.getElementById('pwc-cancel-row').style.display = forced ? 'none' : 'block';
+}
 
 function openPasswordChange(loginResult) {
   pendingLoginResult = loginResult;
-  document.getElementById('pwc-current').value = '';
-  document.getElementById('pwc-new').value = '';
-  document.getElementById('pwc-confirm').value = '';
-  setMsg('pwc', '', '');
-  document.getElementById('pwchange-overlay').classList.remove('hidden');
+  applyPwcMode('forced');
+  resetPwcInputs();
+  pwcOverlay.classList.remove('hidden');
+}
+
+// ログイン後の任意変更（正規会員のみ）
+function openVoluntaryPasswordChange() {
+  if (!App.memberId || App.memberType !== '正規') return;
+  pendingLoginResult = null;
+  applyPwcMode('voluntary');
+  resetPwcInputs();
+  pwcOverlay.classList.remove('hidden');
+  setTimeout(() => document.getElementById('pwc-current').focus(), 100);
+}
+
+function closeVoluntaryPasswordChange() {
+  pwcOverlay.classList.add('hidden');
+  resetPwcInputs();
 }
 
 async function doChangePassword() {
   const current = document.getElementById('pwc-current').value;
   const next    = document.getElementById('pwc-new').value;
   const confirm = document.getElementById('pwc-confirm').value;
-  if (!current) { setMsg('pwc', '現在の仮パスワードを入力してください。', 'err'); return; }
+  const forced  = pwcMode === 'forced';
+  const memberId = forced ? (pendingLoginResult && pendingLoginResult.memberId) : App.memberId;
+  if (!memberId) { setMsg('pwc', 'ログイン情報が見つかりません。再度ログインしてください。', 'err'); return; }
+  if (!current) { setMsg('pwc', forced ? '現在の仮パスワードを入力してください。' : '現在のパスワードを入力してください。', 'err'); return; }
   if (next.length < 8) { setMsg('pwc', '新しいパスワードは8文字以上にしてください。', 'err'); return; }
   if (next !== confirm) { setMsg('pwc', '新しいパスワード（確認）が一致しません。', 'err'); return; }
+  if (!forced && next === current) { setMsg('pwc', '新しいパスワードが現在のパスワードと同じです。', 'err'); return; }
   setLoading('pwc', true);
   setMsg('pwc', '更新中...', '');
   try {
     const r = await api({
-      action:'changePassword', memberId: pendingLoginResult.memberId,
+      action:'changePassword', memberId: memberId,
       currentPassword: current, newPassword: next
     });
     if (r.success) {
-      setMsg('pwc', r.message, 'ok');
-      setTimeout(() => {
-        document.getElementById('pwchange-overlay').classList.add('hidden');
-        onLogin(pendingLoginResult);
-      }, 700);
+      if (forced) {
+        setMsg('pwc', r.message, 'ok');
+        setTimeout(() => {
+          pwcOverlay.classList.add('hidden');
+          onLogin(pendingLoginResult);
+        }, 700);
+      } else {
+        setMsg('pwc', r.message + '次回から新しいパスワードでログインしてください。', 'ok');
+        ['pwc-current','pwc-new','pwc-confirm'].forEach(id => document.getElementById(id).value = '');
+        setTimeout(closeVoluntaryPasswordChange, 1800);
+      }
     } else { setMsg('pwc', r.message, 'err'); }
   } catch(e) { setMsg('pwc', '通信エラーが発生しました。', 'err'); }
   finally { setLoading('pwc', false); }
 }
 pwcBtn.addEventListener('click', doChangePassword);
+document.getElementById('pwc-confirm').addEventListener('keydown', e => e.key==='Enter' && doChangePassword());
+document.getElementById('pwc-cancel').addEventListener('click', closeVoluntaryPasswordChange);
+document.getElementById('pwchg-btn').addEventListener('click', openVoluntaryPasswordChange);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && pwcMode === 'voluntary' && !pwcOverlay.classList.contains('hidden')) closeVoluntaryPasswordChange();
+});
 
 // ── お試し登録 ────────────────────────────────────────────────
 const trialBtn  = document.getElementById('trial-btn');
@@ -1919,6 +1977,8 @@ function onLogin(r) {
   const typeEl = document.getElementById('hud-type');
   typeEl.textContent = App.memberType;
   typeEl.className   = 'badge-type ' + (App.memberType==='お試し' ? 'type-trial' : 'type-reg');
+  // パスワード変更ボタンは正規会員（メール+パスワード）のみ表示。お試し会員はPIN方式のため非表示
+  document.getElementById('pwchg-btn').style.display = App.memberType === '正規' ? '' : 'none';
 
   document.getElementById('hud').classList.add('on');
   document.getElementById('login-overlay').classList.add('hidden');
@@ -1936,6 +1996,8 @@ document.getElementById('logout-btn').addEventListener('click', () => {
   loginEmail.value = ''; loginPassword.value = '';
   trialNick.value = ''; trialLoginId.value = ''; trialLoginPin.value = '';
   document.getElementById('hud').classList.remove('on');
+  document.getElementById('pwchg-btn').style.display = 'none';
+  pwcOverlay.classList.add('hidden'); resetPwcInputs();
   document.getElementById('main-content').style.display = 'none';
   document.body.classList.remove('logged-in');
   document.getElementById('login-overlay').classList.remove('hidden');

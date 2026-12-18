@@ -1491,6 +1491,13 @@ body.logged-in{padding-top:48px}
   white-space:nowrap;flex-shrink:0;
 }
 .logout-btn:hover{background:var(--pink);color:#000;box-shadow:var(--sp)}
+.pwchg-btn{
+  background:rgba(0,212,255,.15);border:1.5px solid var(--blue);border-radius:4px;
+  color:#fff;font-family:var(--font);font-size:clamp(.62rem,2vw,.72rem);font-weight:bold;
+  padding:.35rem .7rem;cursor:pointer;letter-spacing:.07em;transition:all var(--t);
+  white-space:nowrap;flex-shrink:0;margin-right:.3rem;
+}
+.pwchg-btn:hover{background:var(--blue);color:#000}
 
 /* ━━ クレジット不足モーダル ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 #cr-modal{
@@ -1576,6 +1583,6 @@ body.logged-in{padding-top:48px}
 @media(max-width:480px){
   .login-cabinet{padding:1.8rem 1.1rem}
   .grid{grid-template-columns:1fr 1fr}
-  .hb:nth-child(n+4){display:none}
+  .hb:nth-child(2){display:none} /* スマホではID欄を省略（LOGOUT・PW変更ボタンは常に表示） */
 }
 @media(min-width:768px){#hud{padding:.55rem 2rem}}
