@@ -1011,6 +1011,20 @@ footer {
   text-shadow: 0 0 5px var(--neon-cyan);
 }
 
+/* ログイン画面・パスワード変更画面のバージョン表示 */
+.login-version {
+  margin-top: 1.4rem;
+  text-align: center;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: #6a7d90;
+  cursor: default;
+}
+.login-version:hover {
+  color: #00d4ff;
+  text-shadow: 0 0 5px #00d4ff;
+}
+
 .credit-warning-bubble {
   position: absolute;
   background: red;

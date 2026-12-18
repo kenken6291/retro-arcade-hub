@@ -14,8 +14,8 @@
   <meta property="og:image" content="assets/hero_arcade.png">
 
   <title>RETRO ARCADE HUB - Classic Web Games</title>
-  <link rel="stylesheet" href="style.css?v=7">
-  <script src="config.js?v=8"></script>
+  <link rel="stylesheet" href="style.css?v=8">
+  <script src="config.js?v=9"></script>
   <script src="app.js?v=7" defer></script>
 </head>
 <body class="crt-active">
@@ -114,6 +114,9 @@
       <div id="trial-login-sp"  class="spinner"></div>
       <button type="button" id="back-to-trial-link" class="link-btn">お試し登録へ戻る</button>
     </div>
+
+    <!-- バージョン表示（ログイン画面） -->
+    <div class="login-version js-version">VERSION ---</div>
   </div>
 </div>
 
@@ -147,6 +150,7 @@
     <div class="link-row" id="pwc-cancel-row" style="display:none;text-align:center;margin-top:.8rem">
       <button type="button" id="pwc-cancel" class="link-btn">◀ 変更せずに戻る</button>
     </div>
+    <div class="login-version js-version">VERSION ---</div>
   </div>
 </div>
 
@@ -1695,11 +1699,12 @@ if (!GAS_URL) console.error('[RETRO ARCADE HUB] config.js の GAS_URL が未設�
 (function showVersion() {
   const ver = CONFIG.APP_VERSION || '-';
   const date = CONFIG.BUILD_DATE || '';
-  const el = document.getElementById('app-version');
-  if (el) {
-    el.textContent = `VERSION ${ver}${date ? ' (' + date + ')' : ''}`;
-    if (CONFIG.RELEASE_NOTE) el.title = CONFIG.RELEASE_NOTE;
-  }
+  const text = `VERSION ${ver}${date ? ' (' + date + ')' : ''}`;
+  // フッター（ログイン後）とログイン画面・パスワード変更画面の全バージョン表示を更新
+  document.querySelectorAll('#app-version, .js-version').forEach(el => {
+    el.textContent = text;
+    if (CONFIG.RELEASE_NOTE) el.title = '更新内容: ' + CONFIG.RELEASE_NOTE;
+  });
   console.log(`%cRETRO ARCADE HUB v${ver} ${date}`, 'color:#00f3ff;font-weight:bold');
 })();
 
